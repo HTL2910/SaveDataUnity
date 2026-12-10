@@ -34,6 +34,10 @@ public class FadePanelAnimController : MonoBehaviour
     {
         yield return new WaitForSeconds(1f);
         Board board=FindFirstObjectByType <Board>();
-        board.currentStates = GameStates.Move;
+        // Chỉ mở bàn cờ khi bắt đầu màn; bấm Enter sau khi thắng/thua không được đưa game về Move
+        if (board.currentStates == GameStates.Pause)
+        {
+            board.currentStates = GameStates.Move;
+        }
     }
 }

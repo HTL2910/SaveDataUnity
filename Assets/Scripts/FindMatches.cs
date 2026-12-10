@@ -17,57 +17,49 @@ public class FindMatches : MonoBehaviour
         StartCoroutine(FindAllMatchesCo());
     }
     #region
-    private List<GameObject> IsAdjacenBomb(Dot dot1, Dot dot2, Dot dot3)
+    private static bool IsLineOrAreaBomb(Dot dot)
     {
-        List<GameObject> currentDots = new List<GameObject>();
-        if (dot1.isAdjacenBomb)
-        {
-            currentMatches.Union(GetAdjancentPieces(dot1.column, dot1.row));
+        return dot.isRowBomb || dot.isColumnBomb || dot.isAdjacenBomb;
+    }
 
-        }
-        if (dot2.isAdjacenBomb)
-        {
-            currentMatches.Union(GetAdjancentPieces(dot2.column, dot2.row));
-        }
-        if (dot3.isAdjacenBomb)
-        {
-            currentMatches.Union(GetAdjancentPieces(dot3.column, dot3.row));
-        }
-        return currentDots;
-    }
-    private List<GameObject> IsRowBomd(Dot dot1, Dot dot2, Dot dot3)
+    // Nếu một trong các dot của match là bomb (hàng/cột/lân cận), thêm vùng nổ của nó vào currentMatches.
+    // Bomb nằm trong vùng nổ cũng được kích nổ dây chuyền; mỗi bomb chỉ xử lý một lần nên không bị đệ quy vô hạn.
+    private void AddBombEffects(params Dot[] dots)
     {
-        List<GameObject> currentDots = new List<GameObject>();
-        if (dot1.isRowBomb)
+        Queue<Dot> pending = new Queue<Dot>(dots);
+        HashSet<Dot> processed = new HashSet<Dot>();
+        while (pending.Count > 0)
         {
-            currentMatches.Union(GetRowPieces(dot1.row));
+            Dot bomb = pending.Dequeue();
+            if (bomb == null || !processed.Add(bomb) || !IsLineOrAreaBomb(bomb))
+            {
+                continue;
+            }
+
+            List<GameObject> area = new List<GameObject>();
+            if (bomb.isRowBomb)
+            {
+                area.AddRange(GetRowPieces(bomb.row));
+            }
+            if (bomb.isColumnBomb)
+            {
+                area.AddRange(GetColumnPieces(bomb.column));
+            }
+            if (bomb.isAdjacenBomb)
+            {
+                area.AddRange(GetAdjancentPieces(bomb.column, bomb.row));
+            }
+
+            foreach (GameObject piece in area)
+            {
+                AddToListAndMatch(piece);
+                Dot pieceDot = piece.GetComponent<Dot>();
+                if (pieceDot != null && !processed.Contains(pieceDot))
+                {
+                    pending.Enqueue(pieceDot);
+                }
+            }
         }
-        if (dot2.isRowBomb)
-        {
-            currentMatches.Union(GetRowPieces(dot2.row));
-        }
-        if (dot3.isRowBomb)
-        {
-            currentMatches.Union(GetRowPieces(dot3.row));
-        }
-        return currentDots;
-    }
-    private List<GameObject> IsColumnBomb(Dot dot1, Dot dot2, Dot dot3)
-    {
-        List<GameObject> currentDots = new List<GameObject>();
-        if (dot1.isColumnBomb)
-        {
-            currentMatches.Union(GetColumnPieces(dot1.column));
-        }
-        if (dot2.isColumnBomb)
-        {
-            currentMatches.Union(GetColumnPieces(dot2.column));
-        }
-        if (dot3.isColumnBomb)
-        {
-            currentMatches.Union(GetColumnPieces(dot3.column));
-        }
-        return currentDots;
     }
     #endregion
     private void AddToListAndMatch(GameObject dot)
@@ -85,7 +77,8 @@ public class FindMatches : MonoBehaviour
         AddToListAndMatch(dot3);
     }
 
-    private IEnumerator FindAllMatchesCo()
+    // Public để Board có thể chờ (yield return) việc tìm match xong rồi mới kiểm tra
+    public IEnumerator FindAllMatchesCo()
     {
         yield return new WaitForSeconds(0.3f);
         for(int i=0;i<board.width;i++)
@@ -108,9 +101,7 @@ public class FindMatches : MonoBehaviour
                             {
                                 if (leftDot.tag == currentDot.tag && rightDot.tag == currentDot.tag)
                                 {
-                                    currentMatches.Union(IsRowBomd(leftDotDot, currentDotDot, rightDotDot));
-                                    currentMatches.Union(IsColumnBomb(leftDotDot, currentDotDot, rightDotDot));
-                                    currentMatches.Union(IsAdjacenBomb(leftDotDot, currentDotDot, rightDotDot));
+                                    AddBombEffects(leftDotDot, currentDotDot, rightDotDot);
 
                                     GetNearByPieces(leftDot, currentDot, rightDot);
                                     //UIManager.Instance.PlaySound(UIManager.Instance.audioclipgood);
@@ -131,9 +122,7 @@ public class FindMatches : MonoBehaviour
                                 if (upDot.tag == currentDot.tag && downDot.tag == currentDot.tag)
                                 {
 
-                                    currentMatches.Union(IsRowBomd(upDotDot, currentDotDot, downDotDot));
-                                    currentMatches.Union(IsColumnBomb(upDotDot, currentDotDot, downDotDot));
-                                    currentMatches.Union(IsAdjacenBomb(upDotDot, currentDotDot, downDotDot));
+                                    AddBombEffects(upDotDot, currentDotDot, downDotDot);
 
                                     GetNearByPieces(upDot, currentDot, downDot);
                                     //UIManager.Instance.PlaySound(UIManager.Instance.audioclipgood);
@@ -238,10 +227,6 @@ public class FindMatches : MonoBehaviour
             if (board.allDots[column, i] != null)
             {
                 Dot dot = board.allDots[column, i].GetComponent<Dot>();
-                if (dot.isRowBomb)
-                {
-                    dots.Union(GetRowPieces(i).ToList());
-                }
                 dots.Add(board.allDots[column, i]);
                 dot.isMatched = true;
             }
@@ -258,10 +243,6 @@ public class FindMatches : MonoBehaviour
             if (board.allDots[i, row] != null)
             {
                 Dot dot = board.allDots[i, row].GetComponent<Dot>();
-                if (dot.isColumnBomb)
-                {
-                    dots.Union(GetColumnPieces(i).ToList());
-                }
                 dots.Add(board.allDots[i, row]);
                 dot.isMatched = true;
             }

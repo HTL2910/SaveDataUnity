@@ -47,7 +47,8 @@ public class HintManager : MonoBehaviour
     protected void Auto()
     {
         // If auto-play is enabled, call the AutoPlay function
-        if (autoPlayEnabled && board.currentStates!=GameStates.Wait)
+        // Chỉ tự đi khi bàn cờ đang chờ người chơi (không đi lúc Pause/Win/Lose hay khi combo đang chạy)
+        if (autoPlayEnabled && board.currentStates == GameStates.Move)
         {
             StartCoroutine(AutoPlayWithDelay());
         }
@@ -58,7 +59,20 @@ public class HintManager : MonoBehaviour
     {
         yield return new WaitForSeconds(0.5f); // Delay between each auto-play action
 
-        AutoPlay(); // Call the AutoPlay function after the delay
+        // Trạng thái có thể đã đổi trong lúc chờ
+        if (autoPlayEnabled && board.currentStates == GameStates.Move)
+        {
+            AutoPlay(); // Call the AutoPlay function after the delay
+        }
+    }
+
+    // Đi như người chơi vuốt: khoá bàn cờ và ghi nhận dot để Board tạo bomb đúng chỗ
+    private void AutoMove(GameObject move, Vector2 direction)
+    {
+        Dot dot = move.GetComponent<Dot>();
+        board.currentStates = GameStates.Wait;
+        board.currentDot = dot;
+        dot.MovePiecesActual(direction);
     }
     List<GameObject> FindAllMatches()
     {
@@ -140,22 +154,22 @@ public class HintManager : MonoBehaviour
                         // Thử di chuyển theo các hướng
                         if (i < board.width - 1 && board.SwitchAndCheck(i, j, Vector2.right))
                         {
-                            move.GetComponent<Dot>().MovePiecesActual(Vector2.right);
+                            AutoMove(move,Vector2.right);
                             return;  // Kết thúc nếu thành công
                         }
                         else if (i >= 1 && board.SwitchAndCheck(i, j, Vector2.left))
                         {
-                            move.GetComponent<Dot>().MovePiecesActual(Vector2.left);
+                            AutoMove(move,Vector2.left);
                             return;  // Kết thúc nếu thành công
                         }
                         else if (j < board.height - 1 && board.SwitchAndCheck(i, j, Vector2.up))
                         {
-                            move.GetComponent<Dot>().MovePiecesActual(Vector2.up);
+                            AutoMove(move,Vector2.up);
                             return;  // Kết thúc nếu thành công
                         }
                         else if (j >= 1 && board.SwitchAndCheck(i, j, Vector2.down))
                         {
-                            move.GetComponent<Dot>().MovePiecesActual(Vector2.down);
+                            AutoMove(move,Vector2.down);
                             return;  // Kết thúc nếu thành công
                         }
                     }

@@ -252,7 +252,11 @@ public class Dot : MonoBehaviour
     {
         yield return new WaitForSeconds(0.5f);
         board.currentDot = null;
-        board.currentStates = GameStates.Move;
+        // Hết giờ (chế độ Time) trong lúc đổi chỗ lại thì không được mở khoá bàn cờ
+        if (!board.IsGameOver)
+        {
+            board.currentStates = GameStates.Move;
+        }
     }
 
     public void MovePiecesActual(Vector2 direction)

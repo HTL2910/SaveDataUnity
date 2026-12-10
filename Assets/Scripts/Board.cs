@@ -60,6 +60,10 @@ public class Board : MonoBehaviour
     public TextMeshProUGUI levelText;
     public GameObject panelItem;
     private ItemManager itemManager;
+    private EndGameManager endGameManager;
+    // true khi đang xử lý một chuỗi xoá/rơi/combo
+    private bool isResolving;
+    public bool IsGameOver => currentStates == GameStates.Win || currentStates == GameStates.Lose;
     #endregion
     private void Awake()
     {
@@ -92,6 +96,7 @@ public class Board : MonoBehaviour
         itemManager = FindFirstObjectByType<ItemManager>();
         goalsManager = FindFirstObjectByType<GoalsManager>();
         scoreManager=FindFirstObjectByType<ScoreManager>();
+        endGameManager = FindFirstObjectByType<EndGameManager>();
         blankSpaces = new bool[width, height];
         allDots= new GameObject[width, height];
         SetUp();
@@ -283,253 +288,197 @@ public class Board : MonoBehaviour
     }
    
     //Make bomb
-    private void CheckToMakeBombs()//Kiểm tra để tạo bomb nào
+    // Chọn dot sẽ biến thành bomb: dot người chơi vuốt nếu nó nằm trong match, nếu không thì dot bị đổi chỗ.
+    private Dot GetBombTarget()
     {
-        if (findMatches.currentMatches.Count > 3)
+        if (currentDot == null)
         {
-            int typeOfMatch = ColumnOrRow();
-            if (typeOfMatch == 1)
+            return null;
+        }
+        if (currentDot.isMatched)
+        {
+            return currentDot;
+        }
+        if (currentDot.otherDot != null)
+        {
+            Dot otherDot = currentDot.otherDot.GetComponent<Dot>();
+            if (otherDot != null && otherDot.isMatched)
             {
-                if (currentDot != null)
-                {
-                    if (currentDot.isMatched)
-                    {
-                        if (!currentDot.isColorBomb)
-                        {
-                            currentDot.isMatched = false;
-                            currentDot.MakeColorBomb();
-                        }
-                    }
-                    else
-                    {
-                        if (currentDot.otherDot != null)
-                        {
-                            Dot otherDot = currentDot.otherDot.GetComponent<Dot>();
-                            if (otherDot.isMatched)
-                            {
-                                if (!otherDot.isColorBomb)
-                                {
-                                    otherDot.isMatched = false;
-                                    otherDot.MakeColorBomb();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            else if (typeOfMatch == 2)
-            {
-                if (currentDot != null)
-                {
-                    if (currentDot.isMatched)
-                    {
-                        if (!currentDot.isAdjacenBomb)
-                        {
-                            currentDot.isMatched = false;
-                            currentDot.MakeAdjacenBomb();
-                        }
-                    }
-                    else
-                    {
-                        if (currentDot.otherDot != null)
-                        {
-
-                            Dot otherDot = currentDot.otherDot.GetComponent<Dot>();
-                            if (otherDot.isMatched)
-                            {
-                                if (!otherDot.isAdjacenBomb)
-                                {
-                                    otherDot.isMatched = false;
-                                    otherDot.MakeAdjacenBomb();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            else if (typeOfMatch == 3)
-            {
-                if (currentDot != null)
-                {
-                    //findMatches.CheckBombs();
-                    int indexRan = Random.Range(0, 2);
-                    currentDot.isMatched = false;
-                    if (indexRan == 0)
-                    {
-
-                        currentDot.MakeColumnBomb();
-                    }
-                    else
-                    {
-                        currentDot.MakeRowBomb();
-                    }
-                }
-            
+                return otherDot;
             }
         }
-        #region
-        //if(findMatches.currentMatches.Count==4|| findMatches.currentMatches.Count==7)
-        //{
-        //    findMatches.CheckBombs();
-
-        //}   
-        //if(findMatches.currentMatches.Count==5 || findMatches.currentMatches.Count == 8)
-        //{
-        //    if(ColumnOrRow())
-        //    {
-        //        if(currentDot!=null)
-        //        {
-        //            if(currentDot.isMatched)
-        //            {
-        //                if (!currentDot.isColorBomb)
-        //                {
-        //                    currentDot.isMatched = false;
-        //                    currentDot.MakeColorBomb();
-        //                }
-        //            }
-        //            else
-        //            {
-        //                if (currentDot.otherDot != null)
-        //                {
-        //                    Dot otherDot = currentDot.otherDot.GetComponent<Dot>();
-        //                    if (otherDot.isMatched)
-        //                    {
-        //                        if(!otherDot.isColorBomb)
-        //                        {
-        //                            otherDot.isMatched = false;
-        //                            otherDot.MakeColorBomb();
-        //                        }    
-        //                    }
-        //                }
-        //            }
-        //        }
-
-        //    }
-        //    else
-        //    {
-        //        if (currentDot != null)
-        //        {
-        //            if (currentDot.isMatched)
-        //            {
-        //                if (!currentDot.isAdjacenBomb)
-        //                {
-        //                    currentDot.isMatched = false;
-        //                    currentDot.MakeAdjacenBomb();
-        //                }
-        //            }
-        //            else
-        //            {
-        //                if (currentDot.otherDot != null)
-        //                {
-        //                    Dot otherDot = currentDot.otherDot.GetComponent<Dot>();
-        //                    if (otherDot.isMatched)
-        //                    {
-        //                        if (!otherDot.isAdjacenBomb)
-        //                        {
-        //                            otherDot.isMatched = false;
-        //                            otherDot.MakeAdjacenBomb();
-        //                        }
-        //                    }
-        //                }
-        //            }
-        //        }
-        //    }
-        //}
-        #endregion
+        return null;
     }
-   
-    private void DestroyMatchesAt(int column,int row)//Xóa Dot ơ vị tri col and row
-    {
-        if (allDots[column, row] != null)
-        {
-            if (allDots[column, row].GetComponent<Dot>().isMatched)
-            {
-                CheckToMakeBombs();
 
-                if (breakableTiles[column, row] != null)
+    private static bool IsBomb(Dot dot)
+    {
+        return dot.isColorBomb || dot.isAdjacenBomb || dot.isColumnBomb || dot.isRowBomb;
+    }
+
+    // Chỉ gọi MỘT lần cho mỗi nước đi của người chơi, trước khi xoá các dot đã match.
+    private void CheckToMakeBombs()
+    {
+        findMatches.currentMatches.RemoveAll(dot => dot == null);
+        if (findMatches.currentMatches.Count <= 3)
+        {
+            return;
+        }
+
+        int typeOfMatch = ColumnOrRow();
+        if (typeOfMatch == 0)
+        {
+            return;
+        }
+
+        Dot target = GetBombTarget();
+        // Dot đã là bomb thì để nó nổ, không biến nó thành bomb khác
+        if (target == null || IsBomb(target))
+        {
+            return;
+        }
+
+        target.isMatched = false;
+        switch (typeOfMatch)
+        {
+            case 1:
+                target.MakeColorBomb();
+                break;
+            case 2:
+                target.MakeAdjacenBomb();
+                break;
+            case 3:
+                if (Random.Range(0, 2) == 0)
                 {
-                    breakableTiles[column, row].TakeDamage(1);
-                    if (breakableTiles[column, row].hitPoints <= 0)
-                    {
-                        breakableTiles[column, row] = null;
-                    }
+                    target.MakeColumnBomb();
                 }
-                if (goalsManager != null)
+                else
                 {
-                    goalsManager.CompareGoal(allDots[column, row].tag);
-                    goalsManager.UpdateGoal();
+                    target.MakeRowBomb();
                 }
-                GameObject particle = Instantiate(destroyEffect, allDots[column, row].transform.position, Quaternion.identity);
-                UIManager.Instance.PlaySound(UIManager.Instance.audioclipgood);
-                Destroy(particle, 0.5f);
-                Destroy(allDots[column, row]);
-                scoreManager.IncreaseScore(basePieceValue * streakValue);
-                allDots[column, row] = null;
-            }
-            else { }
+                break;
         }
     }
-    public void DestroyMatches()//xóa dot đó sau khi check có match
+
+    private void DestroyMatchesAt(int column, int row)//Xóa Dot ơ vị tri col and row
     {
-        for(int i=0;i<width;i++)
+        GameObject dotObject = allDots[column, row];
+        if (dotObject == null || !dotObject.GetComponent<Dot>().isMatched)
         {
-            for(int j=0;j<height;j++)
+            return;
+        }
+
+        if (breakableTiles[column, row] != null)
+        {
+            breakableTiles[column, row].TakeDamage(1);
+            if (breakableTiles[column, row].hitPoints <= 0)
             {
-                if (allDots[i, j] != null)
-                {
-                    DestroyMatchesAt(i, j);
-                }
+                breakableTiles[column, row] = null;
+            }
+        }
+        if (goalsManager != null)
+        {
+            goalsManager.CompareGoal(dotObject.tag);
+            goalsManager.UpdateGoal();
+        }
+        GameObject particle = Instantiate(destroyEffect, dotObject.transform.position, Quaternion.identity);
+        UIManager.Instance.PlaySound(UIManager.Instance.audioclipgood);
+        Destroy(particle, 0.5f);
+        Destroy(dotObject);
+        scoreManager.IncreaseScore(basePieceValue * streakValue);
+        allDots[column, row] = null;
+    }
+
+    private void DestroyMatchedDots()
+    {
+        for (int i = 0; i < width; i++)
+        {
+            for (int j = 0; j < height; j++)
+            {
+                DestroyMatchesAt(i, j);
             }
         }
         findMatches.currentMatches.Clear();
-        StartCoroutine(DecreaseRowCo2());
     }
-    private IEnumerator DecreaseRowCo2()
+
+    // Gọi khi người chơi vừa đi một nước có match. Cả chuỗi combo được xử lý trong một coroutine duy nhất.
+    public void DestroyMatches()
     {
-        for(int i=0;i<width;i++)
+        if (isResolving)
         {
-            for(int j=0;j<height;j++)
+            Debug.LogWarning("DestroyMatches bị gọi khi bàn cờ đang xử lý combo, bỏ qua.");
+            return;
+        }
+        StartCoroutine(ResolveBoardCo());
+    }
+
+    private IEnumerator ResolveBoardCo()
+    {
+        isResolving = true;
+
+        // Phải chạy trước lần yield đầu tiên: Dot.HandleMoveOutcome xoá otherDot ngay sau khi gọi DestroyMatches
+        CheckToMakeBombs();
+        // Combo rơi xuống sau đó không được tạo bomb ở vị trí của nước đi cũ
+        currentDot = null;
+
+        do
+        {
+            DestroyMatchedDots();
+            yield return CollapseColumnsCo();
+            yield return new WaitForSeconds(0.5f * refillDelay);
+            RefillBoard();
+            yield return findMatches.FindAllMatchesCo();
+            if (MatchesInBoard())
             {
-                if (!blankSpaces[i,j] && allDots[i, j] == null)
+                streakValue++;
+            }
+        } while (MatchesInBoard());
+
+        findMatches.currentMatches.Clear();
+        streakValue = 1;
+
+        if (IsDeadLocked())
+        {
+            yield return ShuffleBoard();
+        }
+
+        isResolving = false;
+
+        // Chỉ kiểm tra hết lượt khi bàn cờ đã dừng hẳn, để nước cuối vẫn có thể thắng
+        if (endGameManager != null)
+        {
+            endGameManager.OnBoardSettled();
+        }
+        if (!IsGameOver)
+        {
+            currentStates = GameStates.Move;
+        }
+    }
+
+    // Kéo các dot rơi xuống ô trống bên dưới và cập nhật allDots ngay lập tức
+    private IEnumerator CollapseColumnsCo()
+    {
+        for (int i = 0; i < width; i++)
+        {
+            for (int j = 0; j < height; j++)
+            {
+                if (!blankSpaces[i, j] && allDots[i, j] == null)
                 {
-                    for(int k=j+1;k<height;k++)
+                    for (int k = j + 1; k < height; k++)
                     {
-                        if (allDots[i,k]!= null)
+                        if (allDots[i, k] != null)
                         {
-                            allDots[i, k].GetComponent<Dot>().row = j;
+                            allDots[i, j] = allDots[i, k];
+                            allDots[i, j].GetComponent<Dot>().row = j;
                             allDots[i, k] = null;
                             break;
-                        }    
-                    }    
+                        }
+                    }
                 }
-            }    
+            }
         }
         yield return new WaitForSeconds(0.4f);
-        StartCoroutine(FillBoardCo());
     }
-    private IEnumerator DecreaseRowCo()
-    {
-        int nullCount = 0;
-        for(int i=0;i<width;i++)
-        {
-            for(int j=0;j<height; j++)
-            {
-                if (allDots[i, j]== null)
-                {
-                    nullCount++;
-                }    
-                else if(nullCount >0)
-                {
-                    allDots[i, j].GetComponent<Dot>().row -= nullCount;
-                    allDots[i, j] = null;
-                }   
-            }
-            nullCount = 0;
-        }
-        yield return new WaitForSeconds(0.6f);
-        StartCoroutine(FillBoardCo());
-    }
+
     private void RefillBoard()
     {
         for(int i=0;i<width;i++)
@@ -546,14 +495,13 @@ public class Board : MonoBehaviour
                         maxIterations++;
                         dotToUse = Random.Range(0, dots.Length);
                     }
-                    maxIterations = 0;
                     GameObject piece = Instantiate(dots[dotToUse], tempPos, Quaternion.identity);
                     allDots[i, j] = piece;
                     piece.GetComponent<Dot>().row = j;
                     piece.GetComponent<Dot>().column = i;
-                }    
-            }    
-        }    
+                }
+            }
+        }
     }
     private bool MatchesInBoard()
     {
@@ -571,44 +519,6 @@ public class Board : MonoBehaviour
             }
         }
         return false;
-    }
-    private IEnumerator FillBoardCo()
-    {
-        yield return new WaitForSeconds(0.5f * refillDelay);
-        RefillBoard();
-
-        // Đảm bảo rằng bảng đã đầy đủ và không có dot nào bị bỏ sót
-        findMatches.FindAllMatches();
-
-        while (findMatches.currentMatches.Count > 0)
-        {
-            streakValue += 1;
-            findMatches.FindAllMatches();  // Cập nhật lại danh sách match
-            DestroyMatches();              // Xoá các match hiện tại
-            yield return new WaitForSeconds(0.5f * refillDelay);  // Tăng delay để tránh việc chạy quá nhanh
-        }
-
-        currentDot = null;
-        yield return new WaitForSeconds(0.5f * refillDelay);  // Delay nhỏ trước khi kiểm tra deadlock
-
-        streakValue = 1;
-        currentStates = GameStates.Move;
-        yield return new WaitForSeconds(refillDelay);
-        // Kiểm tra thêm một lần để đảm bảo không còn match nào sót lại
-        findMatches.FindAllMatches();
-        while (findMatches.currentMatches.Count > 0)
-        {
-            streakValue += 1;
-            DestroyMatches();
-            yield return new WaitForSeconds(0.5f * refillDelay);  // Delay nhỏ để xử lý từng bước
-        }
-        yield return new WaitForSeconds(0.5f * refillDelay);
-        if (IsDeadLocked())
-        {
-            StartCoroutine(ShuffleBoard());
-        }
-
-      
     }
 
     public void SwitchPieces(int column,int row,Vector2 direction)
@@ -732,165 +642,123 @@ public class Board : MonoBehaviour
         }
         if (IsDeadLocked())
         {
-            StartCoroutine(ShuffleBoard());
+            yield return ShuffleBoard();
         }
     }
     #region
     //code Button
-    private Vector2Int GetRandomPositionWithoutBomb()
+    private enum ItemBombType
     {
-        int ranWidth = Random.Range(0, width);
-        int ranHeight = Random.Range(0, height);
-        int attempts = 0;
+        Color,
+        Adjacen,
+        Column,
+        Row
+    }
 
-        while (allDots[ranWidth, ranHeight]!=null &&
-            (allDots[ranWidth, ranHeight].GetComponent<Dot>().isAdjacenBomb ||
-                allDots[ranWidth, ranHeight].GetComponent<Dot>().isColorBomb ||
-                allDots[ranWidth, ranHeight].GetComponent<Dot>().isColumnBomb ||
-                allDots[ranWidth, ranHeight].GetComponent<Dot>().isRowBomb)
-                && attempts < 100)
+    // Lấy ngẫu nhiên một dot chưa phải bomb, bỏ qua ô trống. Trả về null nếu không còn dot hợp lệ.
+    private Dot GetRandomDotWithoutBomb()
+    {
+        List<Dot> candidates = new List<Dot>();
+        for (int i = 0; i < width; i++)
         {
-            ranWidth = Random.Range(0, width);
-            ranHeight = Random.Range(0, height);
-            attempts++;
+            for (int j = 0; j < height; j++)
+            {
+                if (allDots[i, j] != null)
+                {
+                    Dot dot = allDots[i, j].GetComponent<Dot>();
+                    if (dot != null && !IsBomb(dot))
+                    {
+                        candidates.Add(dot);
+                    }
+                }
+            }
+        }
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+        return candidates[Random.Range(0, candidates.Count)];
+    }
+
+    private static int GetItemCount(GameData data, ItemBombType type)
+    {
+        switch (type)
+        {
+            case ItemBombType.Color: return data.countColorBomb;
+            case ItemBombType.Adjacen: return data.countAdjacenBomb;
+            case ItemBombType.Column: return data.countColumnBomb;
+            default: return data.countRowBomb;
+        }
+    }
+
+    private static void DecreaseItemCount(GameData data, ItemBombType type)
+    {
+        switch (type)
+        {
+            case ItemBombType.Color: data.countColorBomb--; break;
+            case ItemBombType.Adjacen: data.countAdjacenBomb--; break;
+            case ItemBombType.Column: data.countColumnBomb--; break;
+            default: data.countRowBomb--; break;
+        }
+    }
+
+    private GameObject GetItemButton(ItemBombType type)
+    {
+        switch (type)
+        {
+            case ItemBombType.Color: return itemManager.colorButton;
+            case ItemBombType.Adjacen: return itemManager.adjacenButton;
+            case ItemBombType.Column: return itemManager.columnButton;
+            default: return itemManager.rowButton;
+        }
+    }
+
+    private void UseItemBomb(ItemBombType type)
+    {
+        GameManager gameManager = GameManager.instance;
+        // Không có GameManager (chạy thẳng scene Main để test) thì item được dùng miễn phí
+        bool hasItem = gameManager == null || GetItemCount(gameManager.gameData, type) > 0;
+        Dot target = hasItem ? GetRandomDotWithoutBomb() : null;
+        if (target == null)
+        {
+            GetItemButton(type).GetComponent<CountBombButton>().Error();
+            return;
         }
 
-        if (attempts >= 100)
+        switch (type)
         {
-            Debug.LogWarning("Không thể tìm thấy vị trí nào không chứa bom sau 100 lần thử.");
+            case ItemBombType.Color: target.MakeColorBomb(); break;
+            case ItemBombType.Adjacen: target.MakeAdjacenBomb(); break;
+            case ItemBombType.Column: target.MakeColumnBomb(); break;
+            default: target.MakeRowBomb(); break;
         }
 
-        return new Vector2Int(ranWidth, ranHeight);
+        if (gameManager != null)
+        {
+            DecreaseItemCount(gameManager.gameData, type);
+            itemManager.GetDataAll();
+            gameManager.SaveGameData();
+        }
     }
 
     public void CreateColorBomb()
     {
-        if (GameManager.instance != null)
-        {
-            Vector2Int position = GetRandomPositionWithoutBomb();
-            GameManager gameManager = GameManager.instance;
-            if (gameManager.gameData.countColorBomb > 0 && allDots[position.x, position.y].GetComponent<Dot>() != null)
-            {
-
-                allDots[position.x, position.y].GetComponent<Dot>().MakeColorBomb();
-                gameManager.gameData.countColorBomb--;
-                itemManager.GetDataAll();
-                gameManager.SaveGameData();
-            }
-            else
-            {
-                itemManager.colorButton.GetComponent<CountBombButton>().Error();
-            }
-        }
-        else
-        {
-            Vector2Int position = GetRandomPositionWithoutBomb();
-            if (allDots[position.x, position.y].GetComponent<Dot>() != null)
-            {
-                allDots[position.x, position.y].GetComponent<Dot>().MakeColorBomb();
-            }
-            else
-            {
-                itemManager.colorButton.GetComponent<CountBombButton>().Error();
-            }
-        }
+        UseItemBomb(ItemBombType.Color);
     }
 
     public void CreateAdjacenBomb()
     {
-        if (GameManager.instance != null)
-        {
-            Vector2Int position = GetRandomPositionWithoutBomb();
-
-            GameManager gameManager = GameManager.instance;
-            if (gameManager.gameData.countAdjacenBomb > 0 && allDots[position.x, position.y].GetComponent<Dot>() != null)
-            {
-                allDots[position.x, position.y].GetComponent<Dot>().MakeAdjacenBomb();
-                gameManager.gameData.countAdjacenBomb--;
-                itemManager.GetDataAll();
-                gameManager.SaveGameData();
-            }
-            else
-            {
-                itemManager.adjacenButton.GetComponent<CountBombButton>().Error();
-            }
-        }
-        else
-        {
-            Vector2Int position = GetRandomPositionWithoutBomb();
-            if (allDots[position.x, position.y].GetComponent<Dot>() != null)
-            {
-                allDots[position.x, position.y].GetComponent<Dot>().MakeColorBomb();
-            }
-            else
-            {
-                itemManager.colorButton.GetComponent<CountBombButton>().Error();
-            }
-        }
+        UseItemBomb(ItemBombType.Adjacen);
     }
 
     public void CreateColumnBomb()
     {
-        if (GameManager.instance != null)
-        {
-            Vector2Int position = GetRandomPositionWithoutBomb();
-            GameManager gameManager = GameManager.instance;
-            if (gameManager.gameData.countColumnBomb > 0 && allDots[position.x, position.y].GetComponent<Dot>() != null)
-            {
-                allDots[position.x, position.y].GetComponent<Dot>().MakeColumnBomb();
-                gameManager.gameData.countColumnBomb--;
-                itemManager.GetDataAll();
-                gameManager.SaveGameData();
-            }
-            else
-            {
-                itemManager.columnButton.GetComponent<CountBombButton>().Error();
-            }
-        }
-        else
-        {
-            Vector2Int position = GetRandomPositionWithoutBomb();
-            if (allDots[position.x, position.y].GetComponent<Dot>() != null)
-            {
-                allDots[position.x, position.y].GetComponent<Dot>().MakeColorBomb();
-            }
-            else
-            {
-                itemManager.colorButton.GetComponent<CountBombButton>().Error();
-            }
-        }
+        UseItemBomb(ItemBombType.Column);
     }
 
     public void CreateRowBomb()
     {
-        if (GameManager.instance != null)
-        {
-            Vector2Int position = GetRandomPositionWithoutBomb();
-            GameManager gameManager = GameManager.instance;
-            if (gameManager.gameData.countRowBomb > 0 && allDots[position.x, position.y].GetComponent<Dot>() != null)
-            {
-                allDots[position.x, position.y].GetComponent<Dot>().MakeRowBomb();
-                gameManager.gameData.countRowBomb--;
-                itemManager.GetDataAll();
-                gameManager.SaveGameData();
-            }
-            else
-            {
-                itemManager.rowButton.GetComponent<CountBombButton>().Error();
-            }
-        }
-        else
-        {
-            Vector2Int position = GetRandomPositionWithoutBomb();
-            if (allDots[position.x, position.y].GetComponent<Dot>() != null)
-            {
-                allDots[position.x, position.y].GetComponent<Dot>().MakeColorBomb();
-            }
-            else
-            {
-                itemManager.colorButton.GetComponent<CountBombButton>().Error();
-            }
-        }
+        UseItemBomb(ItemBombType.Row);
     }
 
     #endregion

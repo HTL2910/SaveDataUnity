@@ -68,20 +68,33 @@ public class EndGameManager : MonoBehaviour
     }
     public void DecreaseCounterValue()
     {
-        if (board.currentStates != GameStates.Pause)
+        if (board.currentStates == GameStates.Pause || board.IsGameOver)
         {
+            return;
+        }
 
-            currentCounterValue--;
-            counter.text = "" + currentCounterValue;
-            if (currentCounterValue <= 0)
-            {
-                LoseGame();
-               
-            }
+        currentCounterValue--;
+        counter.text = "" + currentCounterValue;
+        // Chế độ Moves: chưa thua ngay, vì nước cuối vẫn có thể hoàn thành mục tiêu.
+        // Board gọi OnBoardSettled() khi combo kết thúc để kiểm tra.
+        if (currentCounterValue <= 0 && endGameRequirements.gameType == GameType.Time)
+        {
+            LoseGame();
+        }
+    }
+    public void OnBoardSettled()
+    {
+        if (endGameRequirements.gameType == GameType.Moves && currentCounterValue <= 0)
+        {
+            LoseGame();
         }
     }
     public void LoseGame()
     {
+        if (board.IsGameOver)
+        {
+            return;
+        }
         tryAgainPanel.SetActive(true);
         board.currentStates = GameStates.Lose;
         currentCounterValue = 0;
@@ -92,6 +105,11 @@ public class EndGameManager : MonoBehaviour
     }
     public void WinGame()
     {
+        // GoalsManager gọi WinGame cho mỗi dot bị xoá sau khi đủ mục tiêu: chỉ xử lý lần đầu
+        if (board.IsGameOver)
+        {
+            return;
+        }
         winGamePanel.SetActive(true);
         board.currentStates= GameStates.Win;
         hintManager.autoPlayToggle.isOn = false;
@@ -117,9 +135,9 @@ public class EndGameManager : MonoBehaviour
                     }
                 }
             }
+            // Chạy thẳng scene Main không có GameManager thì không lưu (trước đây bị NullReferenceException)
+            gameManager.SaveGameData();
         }
-
-        gameManager.SaveGameData();
     }
     private void Update()
     {
